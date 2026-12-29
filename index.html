@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>花のToDoリスト</title>
+
+  <style>
+    /* 見た目(CSS) */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #648169;
+      color: #26332b;
+      font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      font-size: 1.1rem;
+      line-height: 1.6;
+    }
+
+    /* ToDoアプリ全体 */
+    .app {
+      position: relative;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 24px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.75);
+    }
+
+    /* タイトルと花壇ボタン */
+    .heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.8rem;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.4rem;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    /* ボタン */
+    button {
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid #12523C;
+      border-radius: 5px;
+      background: #12523C;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #0d3f2e;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    input:focus-visible,
+    button:focus-visible {
+      outline: 3px solid #1769aa;
+      outline-offset: 2px;
+    }
+
+    /* 入力欄 */
+    input[type="text"],
+    input[type="date"] {
+      min-width: 0;
+      max-width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid #777;
+      border-radius: 4px;
+      background: white;
+      color: #26332b;
+    }
+
+    .add-form,
+    .edit-fields,
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .add-form {
+      margin-bottom: 20px;
+    }
+
+    .add-form input[type="text"] {
+      flex: 1 1 180px;
+    }
+
+    /* ToDo一覧 */
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    #todo-list:not(:empty) {
+      border-top: 1px solid #aaa;
+    }
+
+    .todo-row {
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr);
+      gap: 8px 12px;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid #aaa;
+    }
+
+    .todo-checkbox {
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      accent-color: #12523C;
+      cursor: pointer;
+    }
+
+    .details {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    /* 完了済みのToDo */
+    .completed .task-text {
+      color: #555;
+      text-decoration: line-through;
+    }
+
+    .deadline {
+      display: block;
+      color: #444;
+      font-size: 1rem;
+    }
+
+    /* 期限切れの未完了ToDo */
+    .deadline.overdue {
+      color: #a60020;
+      font-weight: bold;
+    }
+
+    .actions {
+      grid-column: 2;
+    }
+
+    .edit-fields input {
+      width: 100%;
+    }
+
+    #summary,
+    #empty-message {
+      margin: 12px 0 0;
+    }
+
+    /* 花壇 */
+    .garden {
+      margin-bottom: 20px;
+      padding: 16px;
+      border: 1px solid #648169;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.55);
+    }
+
+    #garden-count,
+    #garden-empty {
+      margin: 0 0 12px;
+    }
+
+    .garden-scene {
+      display: grid;
+      gap: 16px;
+    }
+
+    .garden-bed {
+      margin: 0;
+      border-radius: 16px;
+      background: #8BA281;
+      overflow: hidden;
+    }
+
+    .garden-bed svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* スマホ向けの表示 */
+    @media (max-width: 700px) {
+      .app {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- 画面の部品(HTML) -->
+  <main class="app">
+
+    <!-- タイトルと花壇ボタン -->
+    <div class="heading">
+      <h1>やることリスト</h1>
+
+      <button
+        id="garden-button"
+        type="button"
+        aria-expanded="false"
+        aria-controls="garden"
+      >
+        花壇を確認する
+      </button>
+    </div>
+
+    <!-- 花壇はタスクの上に表示する -->
+    <section id="garden" class="garden" hidden>
+      <h2>わたしの花壇</h2>
+
+      <p id="garden-count"></p>
+
+      <p id="garden-empty">
+        ToDoを完了すると、花壇に花が咲きます。
+      </p>
+
+      <div id="flower-grid" class="garden-scene"></div>
+    </section>
+
+    <!-- ToDo入力欄 -->
+    <form id="add-form" class="add-form">
+      <input
+        id="todo-input"
+        type="text"
+        placeholder="やることを入力"
+        aria-label="やることを入力"
+      >
+
+      <input
+        id="deadline-input"
+        type="date"
+        aria-label="期限（任意）"
+      >
+
+      <button type="submit">追加</button>
+    </form>
+
+    <!-- ToDoがないときの表示 -->
+    <p id="empty-message">
+      まだやることがありません。上の欄に入力して追加しましょう。
+    </p>
+
+    <!-- ToDo一覧 -->
+    <ul id="todo-list"></ul>
+
+    <!-- 残り件数 -->
+    <p id="summary" aria-live="polite"></p>
+  </main>
+
+  <script>
+    // 動き(JavaScript)
+
+    // 保存に使う名前
+    const todoKey = "simple-todo-items";
+    const gardenKey = "simple-todo-garden";
+
+    // 1つの花壇に植えられる花の数
+    const bedCapacity = 50;
+
+    // HTMLの部品を取得する
+    const form = document.getElementById("add-form");
+    const input = document.getElementById("todo-input");
+    const deadlineInput = document.getElementById("deadline-input");
+    const list = document.getElementById("todo-list");
+    const summary = document.getElementById("summary");
+    const emptyMessage = document.getElementById("empty-message");
+
+    const garden = document.getElementById("garden");
+    const gardenButton = document.getElementById("garden-button");
+    const flowerGrid = document.getElementById("flower-grid");
+
+    let editingIndex = -1;
+
+    // 花の種類
+    const flowerNames = [
+      "スズラン",
+      "バラ",
+      "チューリップ",
+      "ヒヤシンス",
+      "菊",
+      "パンジー",
+      "ユリ",
+      "アネモネ",
+      "コスモス"
+    ];
+
+    // 花の色
+    const colors = {
+      "白": "#fffdf4",
+      "赤": "#ef3848",
+      "黄": "#ffd52e",
+      "ピンク": "#f274a2"
+    };
+
+    // 花びらの明るい色と影の色
+    const palettes = {
+      "白": ["#ffffff", "#fff5df", "#c5aa93"],
+      "赤": ["#ffb1a5", "#e65a60", "#a93b50"],
+      "黄": ["#fff3a7", "#f6c84f", "#c28b30"],
+      "ピンク": ["#ffe0ed", "#f29bbb", "#c96b91"]
+    };
+
+    // 保存した配列を読み込む
+    function loadArray(key) {
+      try {
+        const data = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(data) ? data : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    // ToDoを読み込む
+    let todos = loadArray(todoKey)
+      .filter(function (todo) {
+        return todo &&
+          typeof todo.text === "string" &&
+          typeof todo.done === "boolean";
+      })
+      .map(function (todo) {
+        return {
+          text: todo.text,
+          done: todo.done,
+          deadline: typeof todo.deadline === "string"
+            ? todo.deadline
+            : "",
+          rewarded: typeof todo.rewarded === "boolean"
+            ? todo.rewarded
+            : todo.done
+        };
+      });
+
+    // 花壇のデータを読み込む
+    let flowers = loadArray(gardenKey)
+      .filter(function (flower) {
+        return flower &&
+          flowerNames.includes(flower.name) &&
+          Object.prototype.hasOwnProperty.call(colors, flower.color) &&
+          (flower.name !== "スズラン" || flower.color === "白");
+      });
+
+    // ToDoと花壇を保存する
+    function saveData() {
+      try {
+        localStorage.setItem(todoKey, JSON.stringify(todos));
+      } catch (error) {
+        // 保存できなくても操作を続けられる
+      }
+
+      try {
+        localStorage.setItem(gardenKey, JSON.stringify(flowers));
+      } catch (error) {
+        // 保存できなくても花壇を表示できる
+      }
+    }
+
+    // ランダムに1つ選ぶ
+    function randomItem(items) {
+      return items[Math.floor(Math.random() * items.length)];
+    }
+
+    // 花壇の中からランダムな位置を選ぶ
+    function randomPosition(placed) {
+      let best = null;
+      let bestDistance = -1;
+
+      // ほかの花と重なりにくい位置を探す
+      for (let attempt = 0; attempt < 120; attempt++) {
+        const candidate = {
+          u: 0.12 + Math.random() * 0.76,
+          v: 0.12 + Math.random() * 0.76
+        };
+
+        let distance = Infinity;
+
+        placed.forEach(function (flower) {
+          const dx = 230 * (
+            (candidate.u - candidate.v) -
+            (flower.u - flower.v)
+          );
+
+          const dy = 65 * (
+            (candidate.u + candidate.v) -
+            (flower.u + flower.v)
+          );
+
+          distance = Math.min(distance, Math.hypot(dx, dy));
+        });
+
+        if (distance > bestDistance) {
+          best = candidate;
+          bestDistance = distance;
+        }
+
+        if (distance >= 16) {
+          return candidate;
+        }
+      }
+
+      return best;
+    }
+
+    // 以前保存した花に位置がなければ位置を付ける
+    flowers.forEach(function (flower, index) {
+      const valid =
+        Number.isFinite(flower.u) &&
+        Number.isFinite(flower.v) &&
+        flower.u >= 0.1 &&
+        flower.u <= 0.9 &&
+        flower.v >= 0.1 &&
+        flower.v <= 0.9;
+
+      if (!valid) {
+        const start = Math.floor(index / bedCapacity) * bedCapacity;
+        const position = randomPosition(flowers.slice(start, index));
+
+        flower.u = position.u;
+        flower.v = position.v;
+      }
+    });
+
+    // 花の位置も保存する
+    saveData();
+
+    // ToDoを完了したときに花を追加する
+    function bloomFlower() {
+      const name = randomItem(flowerNames);
+
+      // スズランは白で固定
+      const color = name === "スズラン"
+        ? "白"
+        : randomItem(Object.keys(colors));
+
+      // 50輪ごとに新しい花壇を使う
+      const start =
+        Math.floor(flowers.length / bedCapacity) * bedCapacity;
+
+      const position = randomPosition(flowers.slice(start));
+
+      flowers.push({
+        name: name,
+        color: color,
+        u: position.u,
+        v: position.v
+      });
+
+      // 開花通知は表示しない
+      showGarden();
+    }
+
+    // SVGの図形を作る
+    function svgPart(parent, tag, attributes) {
+      const part = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        tag
+      );
+
+      for (const key in attributes) {
+        part.setAttribute(key, attributes[key]);
+      }
+
+      parent.appendChild(part);
+      return part;
+    }
+
+    // 花のイラストを描く
+    function drawPlant(parent, flower, x, y, scale) {
+      const g = svgPart(parent, "g", {
+        transform:
+          "translate(" + x + " " + y + ") scale(" + scale + ")"
+      });
+
+      const palette = palettes[flower.color];
+      const petal = colors[flower.color];
+      const edge = palette[2];
+
+      // 茎
+      svgPart(g, "path", {
+        d: "M0 0 Q-4 -22 0 -49",
+        fill: "none",
+        stroke: "#527b42",
+        "stroke-width": 3.2,
+        "stroke-linecap": "round"
+      });
+
+      // 丸い葉
+      svgPart(g, "path", {
+        d:
+          "M-1 -9 Q-20 -9 -24 -29 Q-6 -29 -1 -9Z " +
+          "M0 -17 Q8 -34 23 -32 Q19 -16 0 -13Z",
+        fill: "#65ad4d"
+      });
+
+      // 葉の模様
+      svgPart(g, "path", {
+        d: "M-3 -11 L-18 -24 M2 -16 L17 -27",
+        fill: "none",
+        stroke: "#9fd36d",
+        "stroke-width": 1.5,
+        "stroke-linecap": "round"
+      });
+
+      // スズラン
+      if (flower.name === "スズラン") {
+        svgPart(g, "path", {
+          d: "M0 -35 Q9 -70 20 -55 M0 -42 Q-9 -65 -17 -53",
+          fill: "none",
+          stroke: "#527b42",
+          "stroke-width": 2.5
+        });
+
+        [[18, -51], [8, -42], [-17, -49]].forEach(function (p) {
+          const bell = svgPart(g, "g", {
+            transform: "translate(" + p[0] + " " + p[1] + ")"
+          });
+
+          svgPart(bell, "path", {
+            d:
+              "M-8 0 Q-8 -9 0 -9 Q8 -9 8 0 " +
+              "Q8 5 11 8 Q7 7 4 10 Q0 7 -4 10 " +
+              "Q-7 7 -11 8 Q-8 5 -8 0Z",
+            fill: "#fffdf4"
+          });
+
+          svgPart(bell, "path", {
+            d: "M-5 -2 Q-4 -6 0 -6",
+            fill: "none",
+            stroke: "#ffffff",
+            "stroke-width": 2,
+            "stroke-linecap": "round"
+          });
+        });
+
+      // チューリップ
+      } else if (flower.name === "チューリップ") {
+        svgPart(g, "path", {
+          d:
+            "M-17 -61 Q-8 -58 0 -68 Q8 -58 17 -61 " +
+            "L16 -43 Q11 -32 0 -32 Q-13 -33 -17 -44Z",
+          fill: petal
+        });
+
+        svgPart(g, "path", {
+          d: "M-12 -55 Q-2 -48 0 -35 M12 -55 Q3 -48 0 -35",
+          fill: "none",
+          stroke: edge,
+          "stroke-width": 1.5,
+          opacity: 0.5
+        });
+
+      // ヒヤシンス
+      } else if (flower.name === "ヒヤシンス") {
+        for (let row = 0; row < 5; row++) {
+          const count = row === 0 ? 1 : 3;
+
+          for (let col = 0; col < count; col++) {
+            const cx =
+              (col - (count - 1) / 2) * 9 +
+              (row % 2 ? 2 : -2);
+
+            const cy = -67 + row * 8;
+
+            svgPart(g, "circle", {
+              cx: cx,
+              cy: cy,
+              r: 6.3,
+              fill: petal
+            });
+
+            svgPart(g, "circle", {
+              cx: cx - 1,
+              cy: cy - 1,
+              r: 1.4,
+              fill: palette[0]
+            });
+          }
+        }
+
+      // バラ
+      } else if (flower.name === "バラ") {
+        svgPart(g, "path", {
+          d:
+            "M-19 -50 Q-24 -61 -12 -63 " +
+            "Q-5 -72 4 -64 Q18 -68 20 -55 " +
+            "Q24 -45 13 -39 Q1 -31 -11 -39 " +
+            "Q-20 -42 -19 -50Z",
+          fill: petal
+        });
+
+        svgPart(g, "path", {
+          d:
+            "M-16 -55 Q-9 -42 3 -41 " +
+            "Q15 -44 17 -56 Q8 -49 1 -51 " +
+            "Q-8 -60 -16 -55Z",
+          fill: edge,
+          opacity: 0.5
+        });
+
+        svgPart(g, "path", {
+          d:
+            "M-10 -57 Q-4 -66 5 -61 " +
+            "Q15 -58 8 -51 Q0 -45 -7 -52 " +
+            "Q-12 -57 -5 -59 Q3 -62 5 -56 Q3 -52 -2 -55",
+          fill: palette[0],
+          stroke: petal,
+          "stroke-width": 1.2,
+          "stroke-linecap": "round"
+        });
+
+      // 菊、パンジー、ユリ、アネモネ、コスモス
+      } else {
+        let count = 8;
+        let length = 13;
+        let width = 7;
+
+        if (flower.name === "菊") {
+          count = 18;
+          length = 14;
+          width = 3.5;
+        }
+
+        if (flower.name === "パンジー") {
+          count = 5;
+          length = 13;
+          width = 10;
+        }
+
+        if (flower.name === "ユリ") {
+          count = 6;
+          length = 18;
+          width = 6;
+        }
+
+        if (flower.name === "アネモネ") {
+          count = 7;
+          length = 14;
+          width = 8;
+        }
+
+        // 花びらを円形に配置する
+        for (let i = 0; i < count; i++) {
+          svgPart(g, "ellipse", {
+            cx: 0,
+            cy: -49 - length * 0.65,
+            rx: width,
+            ry: length,
+            transform:
+              "rotate(" + (i * 360 / count) + " 0 -49)",
+            fill: petal
+          });
+        }
+
+        // パンジーの模様
+        if (flower.name === "パンジー") {
+          for (let i = 0; i < 3; i++) {
+            svgPart(g, "ellipse", {
+              cx: 0,
+              cy: -55,
+              rx: 3.5,
+              ry: 5,
+              transform:
+                "rotate(" + (i * 120) + " 0 -49)",
+              fill: edge,
+              opacity: 0.7
+            });
+          }
+        }
+
+        // 花の中心
+        svgPart(g, "circle", {
+          cx: 0,
+          cy: -49,
+          r: flower.name === "アネモネ" ? 6 : 4.5,
+          fill: flower.name === "アネモネ"
+            ? "#59445b"
+            : "#e6a83a"
+        });
+
+        svgPart(g, "circle", {
+          cx: -1.5,
+          cy: -50.5,
+          r: 1.5,
+          fill: "#fff1b1"
+        });
+      }
+    }
+
+    // 縁石と土を斜め上から見た花壇を描く
+    function drawBed(plants, bedIndex) {
+      const svg = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg"
+      );
+
+      svg.setAttribute("viewBox", "0 0 600 280");
+      svg.setAttribute("role", "img");
+      svg.setAttribute(
+        "aria-label",
+        "縁石で囲まれた花壇。花は " + plants.length + " 輪"
+      );
+
+      const defs = svgPart(svg, "defs", {});
+
+      // 土の細かい模様
+      const pattern = svgPart(defs, "pattern", {
+        id: "bed" + bedIndex + "grain",
+        width: 37,
+        height: 29,
+        patternUnits: "userSpaceOnUse"
+      });
+
+      [[5, 7, 2], [21, 17, 1.6], [32, 5, 1.2], [9, 23, 1.2]]
+        .forEach(function (p) {
+          svgPart(pattern, "ellipse", {
+            cx: p[0],
+            cy: p[1],
+            rx: p[2],
+            ry: p[2] * 0.55,
+            fill: "#633e2a",
+            opacity: 0.45
+          });
+        });
+
+      // 縁石の外側と内側の座標
+      const outer = [
+        [300, 65],
+        [565, 147],
+        [300, 229],
+        [35, 147]
+      ];
+
+      const inner = [
+        [300, 82],
+        [530, 147],
+        [300, 212],
+        [70, 147]
+      ];
+
+      // 多角形を描く
+      function polygon(points, fill, stroke) {
+        svgPart(svg, "polygon", {
+          points: points.map(function (p) {
+            return p.join(",");
+          }).join(" "),
+          fill: fill,
+          stroke: stroke,
+          "stroke-width": 1.5,
+          "stroke-linejoin": "round"
+        });
+      }
+
+      // 2点の間の位置を求める
+      function mix(a, b, t) {
+        return [
+          a[0] + (b[0] - a[0]) * t,
+          a[1] + (b[1] - a[1]) * t
+        ];
+      }
+
+      function down(p) {
+        return [p[0], p[1] + 23];
+      }
+
+      // 手前の縁石の側面
+      [1, 2].forEach(function (side) {
+        const a = outer[side];
+        const b = outer[(side + 1) % 4];
+
+        for (let i = 0; i < 7; i++) {
+          const p = mix(a, b, i / 7);
+          const q = mix(a, b, (i + 1) / 7);
+
+          polygon(
+            [p, q, down(q), down(p)],
+            side === 1 ? "#b48e73" : "#c3a184",
+            "#94765f"
+          );
+        }
+      });
+
+      // 土を描く
+      polygon(inner, "#9c6945", "#765337");
+
+      // 土の模様
+      polygon(
+        inner,
+        "url(#bed" + bedIndex + "grain)",
+        "none"
+      );
+
+      // 縁石の上面を一つずつ描く
+      for (let side = 0; side < 4; side++) {
+        const next = (side + 1) % 4;
+
+        for (let i = 0; i < 7; i++) {
+          const t = i / 7;
+          const u = (i + 1) / 7;
+
+          polygon(
+            [
+              mix(outer[side], outer[next], t),
+              mix(outer[side], outer[next], u),
+              mix(inner[side], inner[next], u),
+              mix(inner[side], inner[next], t)
+            ],
+            ["#e8cfaa", "#f0dab9", "#e4c8a3"][i % 3],
+            "#b99b78"
+          );
+        }
+      }
+
+      // 保存したランダムな位置を使う
+      // 奥の花から順番に描く
+      const ordered = plants.slice().sort(function (a, b) {
+        return (a.u + a.v) - (b.u + b.v);
+      });
+
+      ordered.forEach(function (flower) {
+        const x = 300 + 230 * (flower.u - flower.v);
+        const y = 82 + 65 * (flower.u + flower.v);
+
+        drawPlant(svg, flower, x, y, 0.66);
+      });
+
+      // 花壇の下には影を描かない
+      return svg;
+    }
+
+    // 花壇を表示する
+    function showGarden() {
+      flowerGrid.textContent = "";
+
+      document.getElementById("garden-count").textContent =
+        "咲いている花: " + flowers.length + " 輪";
+
+      document.getElementById("garden-empty").hidden =
+        flowers.length > 0;
+
+      // 1つの花壇に50輪まで植える
+      const bedCount = Math.max(
+        1,
+        Math.ceil(flowers.length / bedCapacity)
+      );
+
+      for (let i = 0; i < bedCount; i++) {
+        const plants = flowers.slice(
+          i * bedCapacity,
+          (i + 1) * bedCapacity
+        );
+
+        const figure = document.createElement("figure");
+        figure.className = "garden-bed";
+
+        figure.appendChild(drawBed(plants, i));
+
+        // 花の名前は表示しない
+        flowerGrid.appendChild(figure);
+      }
+    }
+
+    // 花壇を開く・閉じる
+    gardenButton.addEventListener("click", function () {
+      garden.hidden = !garden.hidden;
+
+      gardenButton.setAttribute(
+        "aria-expanded",
+        String(!garden.hidden)
+      );
+
+      gardenButton.textContent = garden.hidden
+        ? "花壇を確認する"
+        : "花壇を閉じる";
+
+      if (!garden.hidden) {
+        showGarden();
+      }
+    });
+
+    // 期限切れかどうか調べる
+    function isOverdue(todo) {
+      if (todo.done || !todo.deadline) {
+        return false;
+      }
+
+      const now = new Date();
+
+      const today =
+        now.getFullYear() + "-" +
+        String(now.getMonth() + 1).padStart(2, "0") + "-" +
+        String(now.getDate()).padStart(2, "0");
+
+      return todo.deadline < today;
+    }
+
+    // ボタンを作る
+    function makeButton(label, action) {
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", action);
+
+      return button;
+    }
+
+    // ToDo一覧を表示する
+    function showTodos() {
+      // 期限切れの未完了ToDoを先頭にする
+      todos.sort(function (a, b) {
+        return Number(isOverdue(b)) - Number(isOverdue(a));
+      });
+
+      list.textContent = "";
+      emptyMessage.hidden = todos.length > 0;
+
+      let remaining = 0;
+
+      todos.forEach(function (todo, index) {
+        if (!todo.done) {
+          remaining++;
+        }
+
+        const row = document.createElement("li");
+        row.className = "todo-row";
+
+        // チェックボックス
+        const checkbox = document.createElement("input");
+
+        checkbox.type = "checkbox";
+        checkbox.className = "todo-checkbox";
+        checkbox.checked = todo.done;
+        checkbox.disabled = editingIndex !== -1;
+
+        checkbox.setAttribute(
+          "aria-label",
+          "完了: " + todo.text
+        );
+
+        checkbox.addEventListener("change", function () {
+          todo.done = checkbox.checked;
+
+          // 初めて完了したときだけ花を追加する
+          if (todo.done && !todo.rewarded) {
+            todo.rewarded = true;
+            bloomFlower();
+          }
+
+          saveData();
+          showTodos();
+        });
+
+        row.appendChild(checkbox);
+
+        const details = document.createElement("div");
+        details.className = "details";
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        // 編集中の表示
+        if (editingIndex === index) {
+          const fields = document.createElement("div");
+          fields.className = "edit-fields";
+
+          const editText = document.createElement("input");
+          editText.type = "text";
+          editText.value = todo.text;
+          editText.setAttribute("aria-label", "やることを編集");
+
+          const editDate = document.createElement("input");
+          editDate.type = "date";
+          editDate.value = todo.deadline;
+          editDate.setAttribute("aria-label", "期限を編集");
+
+          fields.appendChild(editText);
+          fields.appendChild(editDate);
+          details.appendChild(fields);
+
+          // 保存
+          actions.appendChild(makeButton("保存", function () {
+            const value = editText.value.trim();
+
+            if (!value) {
+              editText.focus();
+              return;
+            }
+
+            todo.text = value;
+            todo.deadline = editDate.value;
+            editingIndex = -1;
+
+            saveData();
+            showTodos();
+          }));
+
+          // キャンセル
+          actions.appendChild(makeButton("キャンセル", function () {
+            editingIndex = -1;
+            showTodos();
+          }));
+
+        } else {
+          // 通常の表示
+          if (todo.done) {
+            details.classList.add("completed");
+          }
+
+          const text = document.createElement("span");
+          text.className = "task-text";
+
+          // 入力された文字を安全に表示する
+          text.textContent = todo.text;
+          details.appendChild(text);
+
+          // 期限を表示する
+          if (todo.deadline) {
+            const date = document.createElement("span");
+            date.className = "deadline";
+
+            if (isOverdue(todo)) {
+              date.classList.add("overdue");
+            }
+
+            date.textContent = "期限: " + todo.deadline;
+            details.appendChild(date);
+          }
+
+          // 編集ボタン
+          const edit = makeButton("編集", function () {
+            editingIndex = index;
+            showTodos();
+            list.querySelector(".edit-fields input").focus();
+          });
+
+          // 削除ボタン
+          const remove = makeButton("削除", function () {
+            todos.splice(index, 1);
+            saveData();
+            showTodos();
+          });
+
+          edit.setAttribute("aria-label", "編集: " + todo.text);
+          remove.setAttribute("aria-label", "削除: " + todo.text);
+
+          edit.disabled = editingIndex !== -1;
+          remove.disabled = editingIndex !== -1;
+
+          actions.appendChild(edit);
+          actions.appendChild(remove);
+        }
+
+        row.appendChild(details);
+        row.appendChild(actions);
+        list.appendChild(row);
+      });
+
+      // 残り件数を表示する
+      summary.textContent = todos.length
+        ? "残り " + remaining + " 件(全部で " + todos.length + " 件)"
+        : "";
+    }
+
+    // ToDoを追加する
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      const text = input.value.trim();
+
+      // 空欄や空白だけなら追加しない
+      if (!text) {
+        input.focus();
+        return;
+      }
+
+      // 編集中は先に保存かキャンセルを行う
+      if (editingIndex !== -1) {
+        list.querySelector(".edit-fields input").focus();
+        return;
+      }
+
+      todos.push({
+        text: text,
+        done: false,
+        deadline: deadlineInput.value,
+        rewarded: false
+      });
+
+      saveData();
+      showTodos();
+
+      // 入力欄を空にしてカーソルを戻す
+      input.value = "";
+      deadlineInput.value = "";
+      input.focus();
+    });
+
+    // 最初の画面表示
+    showTodos();
+    showGarden();
+  </script>
+</body>
+</html>
